@@ -719,7 +719,9 @@ def stage_upload(job, r):
 def bootstrap(job, r):
     b = job.data["blender"]
     job.log("bootstrapping Blender %s on instance" % b["version"])
-    p = r.run("bash %s/bootstrap.sh %s %s %s > %s/status/bootstrap.log 2>&1; rc=$?; tail -n 15 %s/status/bootstrap.log; exit $rc" % (
+    # OptiX repair (see bootstrap.sh) is wasted time on a CUDA-only job.
+    pre = "BGPU_SKIP_OPTIX_INSTALL=1 " if job.data["spec"].get("device") == "CUDA" else ""
+    p = r.run(pre + "bash %s/bootstrap.sh %s %s %s > %s/status/bootstrap.log 2>&1; rc=$?; tail -n 15 %s/status/bootstrap.log; exit $rc" % (
         REMOTE_ROOT, shlex.quote(b["version"]), b["sha256"], " ".join(shlex.quote(u) for u in b["urls"]),
         REMOTE_ROOT, REMOTE_ROOT), timeout=1500, check=False)
     out = p.stdout.decode(errors="replace")
@@ -788,7 +790,7 @@ def download(cfg, job, r, attempts=3, salvage=False):
         logs = os.path.join(job.dir, "logs", "remote")
         shutil.rmtree(logs, ignore_errors=True)
         r.get_dir(jroot + "/logs", logs, timeout=300)
-        for n in ("bootstrap.log", "probe.log", "nvidia-smi.txt", "gpu_probe.json"):
+        for n in ("bootstrap.log", "optix_install.log", "probe.log", "nvidia-smi.txt", "gpu_probe.json"):
             p = r.run("cat %s/status/%s" % (REMOTE_ROOT, n), check=False, timeout=60)
             if p.returncode == 0:
                 with open(os.path.join(logs, n), "wb") as f:

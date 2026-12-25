@@ -16,7 +16,7 @@ mkdir -p "$CACHE"
 ONSTART=$(mktemp); trap 'rm -f "$ONSTART"' EXIT
 python3 "$TOOL/scripts/blender-gpu" _onstart 1111111111 > "$ONSTART"   # placeholder deadline, replaced below
 docker run --rm -v "$ONSTART:/onstart.tmpl:ro" --platform linux/amd64 -e CONTAINER_ID=4242 -e CONTAINER_API_KEY=testkey \
-  -v "$TOOL/remote:/src:ro" -v "$CACHE:/workspace/bgpu/cache" "$IMAGE" bash -c '
+  -v "$TOOL/remote:/src:ro" -v "$CACHE:/workspace/bgpu/cache" --entrypoint bash "$IMAGE" -c '
 set -uo pipefail
 B=/workspace/bgpu; J=$B/job; fails=0
 pass() { echo "PASS  $*"; }

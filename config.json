@@ -5,15 +5,16 @@
   "approval": "dialog",
   "_approval_modes": "dialog = native macOS Rent/Don't-rent dialog a person must click (default); tty = type RENT in the terminal; flag = --approve alone (only if something else already asks the human)",
 
-  "blender_version": "5.2.2",
+  "blender_version": "5.2.6",
   "blender_urls": [
-    "https://download.blender.org/release/Blender5.2/blender-5.2.2-linux-x64.tar.xz",
-    "https://mirrors.ocf.berkeley.edu/blender/release/Blender5.2/blender-5.2.2-linux-x64.tar.xz",
-    "https://ftp.halifax.rwth-aachen.de/blender/release/Blender5.2/blender-5.2.2-linux-x64.tar.xz"
+    "https://download.blender.org/release/Blender5.2/blender-5.2.6-linux-x64.tar.xz",
+    "https://mirrors.ocf.berkeley.edu/blender/release/Blender5.2/blender-5.2.6-linux-x64.tar.xz",
+    "https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2/blender-5.2.6-linux-x64.tar.xz",
+    "https://ftp.halifax.rwth-aachen.de/blender/release/Blender5.2/blender-5.2.6-linux-x64.tar.xz"
   ],
-  "blender_sha256": "84098912789dc450e95697c4184fb8a90acbe5111c2ba4aede3fecb57806a168",
+  "blender_sha256": "cb46b4a3f2cb033e4a1813d024ca5b184bd8738194e5aca8e6d313cd8a4cde4e",
 
-  "image": "vastai/base-image:@vastai-automatic-tag",
+  "image": "vastai/base-image:cuda-12.9-mini-py312-2026-12-18",
   "disk_gb": 20,
 
   "max_dph_total": 0.10,
