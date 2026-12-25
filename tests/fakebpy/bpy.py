@@ -29,7 +29,7 @@ class NS:
 
 
 class _app:
-    version_string = "5.2.2 (fake)"
+    version_string = "5.2.6 (fake)"
 
 
 app = _app()

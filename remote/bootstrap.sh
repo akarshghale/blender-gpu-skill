@@ -40,7 +40,8 @@ else
     for url in "$@"; do
       [ $ok = 1 ] && break
       log "downloading $url"
-      if curl -fL --retry 3 --retry-delay 5 --connect-timeout 20 -sS -o "$TARBALL.part" "$url" \
+      # A mirror that stays under 100 KB/s for a minute counts as failed.
+      if curl -fL --retry 3 --retry-delay 5 --connect-timeout 20 --speed-limit 100000 --speed-time 60 -sS -o "$TARBALL.part" "$url" \
          && echo "$SHA  $TARBALL.part" | sha256sum -c --quiet -; then
         mv "$TARBALL.part" "$TARBALL"; ok=1
       else
@@ -61,7 +62,19 @@ echo "$BL" > "$B/status/blender_bin"
 (nvidia-smi --query-gpu=name,memory.total,driver_version,compute_cap --format=csv 2>&1 || echo "nvidia-smi unavailable") > "$B/status/nvidia-smi.txt"
 log "$(head -2 "$B/status/nvidia-smi.txt" | tail -1)"
 
-# 4. Ask Cycles which backends really work on this machine.
+# 4. Some hosts install only the compute half of the NVIDIA driver: CUDA works
+# but OptiX is missing. Vast's base image ships a helper that fetches the
+# matching libraries (about 300 MB). Best effort: without them Blender uses CUDA.
+has_optix_lib() { case "$(ldconfig -p 2>/dev/null)" in *libnvoptix*) return 0;; esac; return 1; }
+FIX=${BGPU_OPTIX_INSTALLER:-/opt/instance-tools/bin/install-display-drivers}
+if [ "${BGPU_SKIP_OPTIX_INSTALL:-0}" != 1 ] && [ -x "$FIX" ] && ! has_optix_lib; then
+  log "OptiX library missing on this host, installing it"
+  TO=$(command -v timeout || true)
+  ${TO:+"$TO" --kill-after=10 300} "$FIX" > "$B/status/optix_install.log" 2>&1
+  if has_optix_lib; then log "OptiX library installed"; else log "OptiX library still missing, falling back to CUDA"; fi
+fi
+
+# 5. Ask Cycles which backends really work on this machine.
 "$BL" -b --factory-startup --python-exit-code 1 --python-expr '
 import bpy, json, os, sys
 out = {"blender": bpy.app.version_string, "backends": {}}

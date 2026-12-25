@@ -151,6 +151,52 @@ class TestJobLifecycle(Base):
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.job(job)["result"]["device"]["backend"], "CUDA")
 
+    def optix_host(self, installer_works=True):
+        """A fake host without libnvoptix, plus Vast's library installer."""
+        d = os.path.join(self.tmp, "hostbin")
+        os.makedirs(d)
+        lib, called = os.path.join(self.tmp, "optix-lib"), os.path.join(self.tmp, "installer-called")
+        scripts = {"ldconfig": '[ -e "%s" ] && echo "libnvoptix.so.1 => /x"; exit 0' % lib,
+                   "installer": 'echo ran >> "%s"; %s' % (called, 'touch "%s"' % lib if installer_works else "exit 0")}
+        for name, body in scripts.items():
+            p = os.path.join(d, name)
+            open(p, "w").write("#!/bin/bash\n%s\n" % body)
+            os.chmod(p, 0o755)
+        env = {"PATH": d + os.pathsep + os.environ["PATH"], "BGPU_OPTIX_INSTALLER": os.path.join(d, "installer")}
+        return env, lib, called
+
+    def test_missing_optix_library_is_installed(self):
+        env, lib, called = self.optix_host()
+        job, _ = self.plan()
+        rc, out = self.cli("run", job, "--approve", env=env)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(open(called).read(), "ran\n")
+        self.assertIn("OptiX library installed", out)
+
+    def test_present_optix_library_is_left_alone(self):
+        env, lib, called = self.optix_host()
+        open(lib, "w").close()
+        job, _ = self.plan()
+        rc, out = self.cli("run", job, "--approve", env=env)
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(os.path.exists(called))
+
+    def test_failed_optix_install_still_renders_on_cuda(self):
+        env, lib, called = self.optix_host(installer_works=False)
+        job, _ = self.plan()
+        rc, out = self.cli("run", job, "--approve", env=dict(env, FAKE_GPU="cuda"))
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(os.path.exists(called))
+        self.assertIn("falling back to CUDA", out)
+        self.assertEqual(self.job(job)["result"]["device"]["backend"], "CUDA")
+
+    def test_cuda_only_job_skips_optix_install(self):
+        env, lib, called = self.optix_host()
+        job, _ = self.plan("--device", "CUDA")
+        rc, out = self.cli("run", job, "--approve", env=env)
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(os.path.exists(called))
+
     def test_no_gpu_fails_and_destroys(self):
         job, _ = self.plan()
         rc, out = self.cli("run", job, "--approve", env={"FAKE_GPU": "none"})
@@ -477,6 +523,12 @@ class TestProviderInterface(Base):
                    if callable(f) and not n.startswith("_") and "NotImplementedError" in __import__("inspect").getsource(f)
                    and getattr(self.vast.VastProvider, n) is f]
         self.assertEqual(missing, [])
+
+    def test_blender_pin_is_consistent(self):
+        cfg = json.load(open(os.path.join(TOOL, "config.json")))
+        self.assertRegex(cfg["blender_sha256"], r"^[0-9a-f]{64}$")
+        for url in cfg["blender_urls"]:
+            self.assertTrue(url.endswith("/blender-%s-linux-x64.tar.xz" % cfg["blender_version"]), url)
 
     def test_get_provider_from_config(self):
         p = self.providers.get_provider({"provider": "vast"})

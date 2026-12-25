@@ -119,6 +119,14 @@ tests/container_test.sh             # real Blender in a local Ubuntu container (
 
 ## Notes
 
+- Blender is pinned to 5.2.6 LTS (version, SHA-256 and mirrors in
+  `config.json`). Version and image match Vast's
+  [Blender Headless template](https://cloud.vast.ai/?template_id=24d2472dbc6d05cac466c1045a26c2e0).
+  Jobs do not launch from the template itself: it also downloads Blender at
+  boot, so it saves no install time, and it does so in the startup script that
+  this tool uses for its runtime-limit watchdog.
+- If a host lacks the OptiX library, `bootstrap.sh` installs it with the helper
+  in Vast's base image. If that fails, the job renders with CUDA.
 - Your `.blend` and frames run on a third-party host's machine. Don't render
   confidential work on marketplace GPUs.
 - You pay Vast directly. The limits above bound the cost of a job, but always
